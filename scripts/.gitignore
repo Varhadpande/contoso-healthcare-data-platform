@@ -1,0 +1,11 @@
+.azure/
+.vscode/settings.json
+*.env
+.env
+*.pfx
+*.pem
+secrets*
+*.local.*
+__pycache__/
+.ipynb_checkpoints/
+*.log
