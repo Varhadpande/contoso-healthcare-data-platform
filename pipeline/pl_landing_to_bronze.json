@@ -398,7 +398,7 @@
 														"type": "Expression"
 													},
 													"folder": {
-														"value": "pipeline().parameters.run_date",
+														"value": "@pipeline().parameters.run_date",
 														"type": "Expression"
 													}
 												}
