@@ -137,6 +137,26 @@
 										"typeProperties": {
 											"source": {
 												"type": "DelimitedTextSource",
+												"additionalColumns": [
+													{
+														"name": "bronze_ingestion_timestamp",
+														"value": {
+															"value": "@utcnow()",
+															"type": "Expression"
+														}
+													},
+													{
+														"name": "bronze_source_file",
+														"value": "$$FILEPATH"
+													},
+													{
+														"name": "bronze_batch_id",
+														"value": {
+															"value": "@pipeline().RunId",
+															"type": "Expression"
+														}
+													}
+												],
 												"storeSettings": {
 													"type": "AzureBlobFSReadSettings",
 													"recursive": true,
