@@ -183,7 +183,7 @@
 												"parameters": {
 													"container": "@item().target_container",
 													"folder": {
-														"value": "pipeline().parameters.run_date",
+														"value": "@pipeline().parameters.run_date",
 														"type": "Expression"
 													},
 													"file": "@item().target_file"
