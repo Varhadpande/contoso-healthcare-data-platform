@@ -183,7 +183,7 @@
 												"parameters": {
 													"container": "@item().target_container",
 													"folder": {
-														"value": "@concat(item().target_container,'/',pipeline().parameters.run_date)",
+														"value": "@concat(item().target_folder,'/',pipeline().parameters.run_date)",
 														"type": "Expression"
 													},
 													"file": "@item().target_file"
@@ -398,7 +398,7 @@
 														"type": "Expression"
 													},
 													"folder": {
-														"value": "@concat(item().target_container,'/',pipeline().parameters.run_date)",
+														"value": "@concat(item().target_folder,'/',pipeline().parameters.run_date)",
 														"type": "Expression"
 													}
 												}
