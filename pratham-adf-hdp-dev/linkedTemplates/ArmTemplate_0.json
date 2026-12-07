@@ -1,0 +1,796 @@
+{
+	"$schema": "http://schema.management.azure.com/schemas/2015-01-01/deploymentTemplate.json#",
+	"contentVersion": "1.0.0.0",
+	"parameters": {
+		"factoryName": {
+			"type": "string",
+			"metadata": "Data Factory name",
+			"defaultValue": "pratham-adf-hdp-dev"
+		},
+		"ls_adls_hdp_properties_typeProperties_url": {
+			"type": "string",
+			"defaultValue": "https://prathamstg.dfs.core.windows.net/"
+		},
+		"ls_sql_control_properties_typeProperties_server": {
+			"type": "string",
+			"defaultValue": "pratham-sql-hdp-dev.database.windows.net"
+		},
+		"ls_sql_control_properties_typeProperties_database": {
+			"type": "string",
+			"defaultValue": "pratham-sqldb-hdp-dev"
+		}
+	},
+	"variables": {
+		"factoryId": "[concat('Microsoft.DataFactory/factories/', parameters('factoryName'))]"
+	},
+	"resources": [
+		{
+			"name": "[concat(parameters('factoryName'), '/ls_adls_hdp')]",
+			"type": "Microsoft.DataFactory/factories/linkedServices",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"annotations": [],
+				"type": "AzureBlobFS",
+				"typeProperties": {
+					"url": "[parameters('ls_adls_hdp_properties_typeProperties_url')]"
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ls_sql_control')]",
+			"type": "Microsoft.DataFactory/factories/linkedServices",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"annotations": [],
+				"type": "AzureSqlDatabase",
+				"typeProperties": {
+					"server": "[parameters('ls_sql_control_properties_typeProperties_server')]",
+					"database": "[parameters('ls_sql_control_properties_typeProperties_database')]",
+					"encrypt": "mandatory",
+					"trustServerCertificate": false,
+					"authenticationType": "SystemAssignedManagedIdentity"
+				}
+			},
+			"dependsOn": []
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ds_binary_landing')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "ls_adls_hdp",
+					"type": "LinkedServiceReference"
+				},
+				"parameters": {
+					"container": {
+						"type": "string"
+					},
+					"folder": {
+						"type": "string"
+					}
+				},
+				"annotations": [],
+				"type": "Binary",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"folderPath": {
+							"value": "@dataset().folder",
+							"type": "Expression"
+						},
+						"fileSystem": {
+							"value": "@dataset().container",
+							"type": "Expression"
+						}
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/ls_adls_hdp')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ds_csv_landing')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "ls_adls_hdp",
+					"type": "LinkedServiceReference"
+				},
+				"parameters": {
+					"container": {
+						"type": "string"
+					},
+					"folder": {
+						"type": "string"
+					},
+					"file": {
+						"type": "string"
+					}
+				},
+				"annotations": [],
+				"type": "DelimitedText",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileName": {
+							"value": "@dataset().file",
+							"type": "Expression"
+						},
+						"folderPath": {
+							"value": "@dataset().folder",
+							"type": "Expression"
+						},
+						"fileSystem": {
+							"value": "@dataset().container",
+							"type": "Expression"
+						}
+					},
+					"columnDelimiter": ",",
+					"escapeChar": "\"",
+					"firstRowAsHeader": true,
+					"quoteChar": "\""
+				},
+				"schema": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/ls_adls_hdp')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ds_parquet_bronze')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "ls_adls_hdp",
+					"type": "LinkedServiceReference"
+				},
+				"parameters": {
+					"container": {
+						"type": "string"
+					},
+					"folder": {
+						"type": "string"
+					},
+					"file": {
+						"type": "string"
+					}
+				},
+				"annotations": [],
+				"type": "Parquet",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"fileName": {
+							"value": "@dataset().file",
+							"type": "Expression"
+						},
+						"folderPath": {
+							"value": "@dataset().folder",
+							"type": "Expression"
+						},
+						"fileSystem": {
+							"value": "@dataset().container",
+							"type": "Expression"
+						}
+					},
+					"compressionCodec": "snappy"
+				},
+				"schema": []
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/ls_adls_hdp')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/ds_sql_control')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "ls_sql_control",
+					"type": "LinkedServiceReference"
+				},
+				"annotations": [],
+				"type": "AzureSqlTable",
+				"schema": [],
+				"typeProperties": {
+					"schema": "etl",
+					"table": "pipeline_config"
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/ls_sql_control')]"
+			]
+		},
+		{
+			"name": "[concat(parameters('factoryName'), '/pl_landing_to_bronze')]",
+			"type": "Microsoft.DataFactory/factories/pipelines",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"activities": [
+					{
+						"name": "lkp_config",
+						"type": "Lookup",
+						"dependsOn": [],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"source": {
+								"type": "AzureSqlSource",
+								"sqlReaderQuery": "SELECT * FROM etl.pipeline_config WHERE is_enabled = 1 ORDER BY load_order, dataset_name",
+								"queryTimeout": "02:00:00",
+								"partitionOption": "None"
+							},
+							"dataset": {
+								"referenceName": "ds_sql_control",
+								"type": "DatasetReference",
+								"parameters": {}
+							},
+							"firstRowOnly": false
+						}
+					},
+					{
+						"name": "fe_datasets",
+						"type": "ForEach",
+						"dependsOn": [
+							{
+								"activity": "lkp_config",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"userProperties": [],
+						"typeProperties": {
+							"items": {
+								"value": "@activity('lkp_config').output.value",
+								"type": "Expression"
+							},
+							"batchCount": 4,
+							"activities": [
+								{
+									"name": "sp_log_start",
+									"type": "SqlServerStoredProcedure",
+									"dependsOn": [],
+									"policy": {
+										"timeout": "0.12:00:00",
+										"retry": 0,
+										"retryIntervalInSeconds": 30,
+										"secureOutput": false,
+										"secureInput": false
+									},
+									"userProperties": [],
+									"typeProperties": {
+										"storedProcedureName": "[[etl].[usp_log_start]",
+										"storedProcedureParameters": {
+											"dataset": {
+												"value": {
+													"value": "@item().dataset_name",
+													"type": "Expression"
+												},
+												"type": "String"
+											},
+											"env": {
+												"value": {
+													"value": "@pipeline().parameters.environment",
+													"type": "Expression"
+												},
+												"type": "String"
+											},
+											"pipeline": {
+												"value": {
+													"value": "@pipeline().Pipeline",
+													"type": "Expression"
+												},
+												"type": "String"
+											},
+											"run_date": {
+												"value": {
+													"value": "@pipeline().parameters.run_date",
+													"type": "Expression"
+												},
+												"type": "String"
+											},
+											"run_id": {
+												"value": {
+													"value": "@pipeline().RunId",
+													"type": "Expression"
+												},
+												"type": "String"
+											}
+										}
+									},
+									"linkedServiceName": {
+										"referenceName": "ls_sql_control",
+										"type": "LinkedServiceReference"
+									}
+								},
+								{
+									"name": "if_fhir",
+									"type": "IfCondition",
+									"dependsOn": [
+										{
+											"activity": "sp_log_start",
+											"dependencyConditions": [
+												"Succeeded"
+											]
+										}
+									],
+									"userProperties": [],
+									"typeProperties": {
+										"expression": {
+											"value": "@equals(item().source_type,'FHIR')",
+											"type": "Expression"
+										},
+										"ifFalseActivities": [
+											{
+												"name": "cp_csv",
+												"type": "Copy",
+												"dependsOn": [],
+												"policy": {
+													"timeout": "0.12:00:00",
+													"retry": 0,
+													"retryIntervalInSeconds": 30,
+													"secureOutput": false,
+													"secureInput": false
+												},
+												"userProperties": [],
+												"typeProperties": {
+													"source": {
+														"type": "DelimitedTextSource",
+														"storeSettings": {
+															"type": "AzureBlobFSReadSettings",
+															"recursive": true,
+															"enablePartitionDiscovery": false
+														},
+														"formatSettings": {
+															"type": "DelimitedTextReadSettings"
+														}
+													},
+													"sink": {
+														"type": "ParquetSink",
+														"storeSettings": {
+															"type": "AzureBlobFSWriteSettings"
+														},
+														"formatSettings": {
+															"type": "ParquetWriteSettings"
+														}
+													},
+													"enableStaging": false,
+													"translator": {
+														"type": "TabularTranslator",
+														"typeConversion": true,
+														"typeConversionSettings": {
+															"allowDataTruncation": true,
+															"treatBooleanAsNumber": false
+														}
+													}
+												},
+												"inputs": [
+													{
+														"referenceName": "ds_csv_landing",
+														"type": "DatasetReference",
+														"parameters": {
+															"container": "@item().source_container",
+															"folder": "@concat(item().source_folder,'/',pipeline().parameters.run_date)",
+															"file": "@item().source_file"
+														}
+													}
+												],
+												"outputs": [
+													{
+														"referenceName": "ds_parquet_bronze",
+														"type": "DatasetReference",
+														"parameters": {
+															"container": "@item().target_container",
+															"folder": "@concat(item().target_folder,'/run_date=',pipeline().parameters.run_date)",
+															"file": "@item().target_file"
+														}
+													}
+												]
+											},
+											{
+												"name": "log_csv_ok",
+												"type": "SqlServerStoredProcedure",
+												"dependsOn": [
+													{
+														"activity": "cp_csv",
+														"dependencyConditions": [
+															"Succeeded"
+														]
+													}
+												],
+												"policy": {
+													"timeout": "0.12:00:00",
+													"retry": 0,
+													"retryIntervalInSeconds": 30,
+													"secureOutput": false,
+													"secureInput": false
+												},
+												"userProperties": [],
+												"typeProperties": {
+													"storedProcedureName": "[[etl].[usp_log_end]",
+													"storedProcedureParameters": {
+														"dataset": {
+															"value": {
+																"value": "@item().dataset_name",
+																"type": "Expression"
+															},
+															"type": "String"
+														},
+														"error": {
+															"value": null,
+															"type": "String"
+														},
+														"rows_copied": {
+															"value": {
+																"value": "@activity('cp_csv').output.rowsCopied",
+																"type": "Expression"
+															},
+															"type": "Int64"
+														},
+														"rows_read": {
+															"value": {
+																"value": "@activity('cp_csv').output.rowsRead",
+																"type": "Expression"
+															},
+															"type": "Int64"
+														},
+														"run_id": {
+															"value": {
+																"value": "@pipeline().RunId",
+																"type": "Expression"
+															},
+															"type": "String"
+														},
+														"status": {
+															"value": "Succeeded",
+															"type": "String"
+														}
+													}
+												},
+												"linkedServiceName": {
+													"referenceName": "ls_sql_control",
+													"type": "LinkedServiceReference"
+												}
+											},
+											{
+												"name": "log_csv_fail",
+												"type": "SqlServerStoredProcedure",
+												"dependsOn": [
+													{
+														"activity": "cp_csv",
+														"dependencyConditions": [
+															"Failed"
+														]
+													}
+												],
+												"policy": {
+													"timeout": "0.12:00:00",
+													"retry": 0,
+													"retryIntervalInSeconds": 30,
+													"secureOutput": false,
+													"secureInput": false
+												},
+												"userProperties": [],
+												"typeProperties": {
+													"storedProcedureName": "[[etl].[usp_log_end]",
+													"storedProcedureParameters": {
+														"dataset": {
+															"value": {
+																"value": "@item().dataset_name",
+																"type": "Expression"
+															},
+															"type": "String"
+														},
+														"error": {
+															"value": {
+																"value": "@activity('cp_csv').error.message",
+																"type": "Expression"
+															},
+															"type": "String"
+														},
+														"rows_copied": {
+															"value": null,
+															"type": "Int64"
+														},
+														"rows_read": {
+															"value": null,
+															"type": "Int64"
+														},
+														"run_id": {
+															"value": {
+																"value": "@pipeline().RunId",
+																"type": "Expression"
+															},
+															"type": "String"
+														},
+														"status": {
+															"value": "Failed",
+															"type": "String"
+														}
+													}
+												},
+												"linkedServiceName": {
+													"referenceName": "ls_sql_control",
+													"type": "LinkedServiceReference"
+												}
+											},
+											{
+												"name": "fail_csv",
+												"type": "Fail",
+												"dependsOn": [
+													{
+														"activity": "log_csv_fail",
+														"dependencyConditions": [
+															"Succeeded"
+														]
+													}
+												],
+												"userProperties": [],
+												"typeProperties": {
+													"message": {
+														"value": "@concat('Bronze copy failed: ', item().dataset_name)",
+														"type": "Expression"
+													},
+													"errorCode": "fail_fhir"
+												}
+											}
+										],
+										"ifTrueActivities": [
+											{
+												"name": "cp_fhir",
+												"type": "Copy",
+												"dependsOn": [],
+												"policy": {
+													"timeout": "0.12:00:00",
+													"retry": 0,
+													"retryIntervalInSeconds": 30,
+													"secureOutput": false,
+													"secureInput": false
+												},
+												"userProperties": [],
+												"typeProperties": {
+													"source": {
+														"type": "BinarySource",
+														"storeSettings": {
+															"type": "AzureBlobFSReadSettings",
+															"recursive": true
+														},
+														"formatSettings": {
+															"type": "BinaryReadSettings"
+														}
+													},
+													"sink": {
+														"type": "BinarySink",
+														"storeSettings": {
+															"type": "AzureBlobFSWriteSettings",
+															"copyBehavior": "PreserveHierarchy"
+														}
+													},
+													"enableStaging": false
+												},
+												"inputs": [
+													{
+														"referenceName": "ds_binary_landing",
+														"type": "DatasetReference",
+														"parameters": {
+															"container": {
+																"value": "@item().source_container",
+																"type": "Expression"
+															},
+															"folder": {
+																"value": "@concat(item().source_folder,'/',pipeline().parameters.run_date)",
+																"type": "Expression"
+															}
+														}
+													}
+												],
+												"outputs": [
+													{
+														"referenceName": "ds_binary_landing",
+														"type": "DatasetReference",
+														"parameters": {
+															"container": {
+																"value": "@item().target_container",
+																"type": "Expression"
+															},
+															"folder": {
+																"value": "@concat(item().target_folder,'/run_date=',pipeline().parameters.run_date)",
+																"type": "Expression"
+															}
+														}
+													}
+												]
+											},
+											{
+												"name": "log_fhir_ok",
+												"type": "SqlServerStoredProcedure",
+												"dependsOn": [
+													{
+														"activity": "cp_fhir",
+														"dependencyConditions": [
+															"Succeeded"
+														]
+													}
+												],
+												"policy": {
+													"timeout": "0.12:00:00",
+													"retry": 0,
+													"retryIntervalInSeconds": 30,
+													"secureOutput": false,
+													"secureInput": false
+												},
+												"userProperties": [],
+												"typeProperties": {
+													"storedProcedureName": "[[etl].[usp_log_end]",
+													"storedProcedureParameters": {
+														"dataset": {
+															"value": {
+																"value": "@item().dataset_name",
+																"type": "Expression"
+															},
+															"type": "String"
+														},
+														"error": {
+															"value": null,
+															"type": "String"
+														},
+														"rows_copied": {
+															"value": {
+																"value": "@activity('cp_fhir').output.filesWritten",
+																"type": "Expression"
+															},
+															"type": "Int64"
+														},
+														"rows_read": {
+															"value": {
+																"value": "@activity('cp_fhir').output.filesRead",
+																"type": "Expression"
+															},
+															"type": "Int64"
+														},
+														"run_id": {
+															"value": {
+																"value": "@pipeline().RunId",
+																"type": "Expression"
+															},
+															"type": "String"
+														},
+														"status": {
+															"value": "Succeeded",
+															"type": "String"
+														}
+													}
+												},
+												"linkedServiceName": {
+													"referenceName": "ls_sql_control",
+													"type": "LinkedServiceReference"
+												}
+											},
+											{
+												"name": "log_fhir_fail",
+												"type": "SqlServerStoredProcedure",
+												"dependsOn": [
+													{
+														"activity": "cp_fhir",
+														"dependencyConditions": [
+															"Failed"
+														]
+													}
+												],
+												"policy": {
+													"timeout": "0.12:00:00",
+													"retry": 0,
+													"retryIntervalInSeconds": 30,
+													"secureOutput": false,
+													"secureInput": false
+												},
+												"userProperties": [],
+												"typeProperties": {
+													"storedProcedureName": "[[etl].[usp_log_end]",
+													"storedProcedureParameters": {
+														"dataset": {
+															"value": {
+																"value": "@item().dataset_name",
+																"type": "Expression"
+															},
+															"type": "String"
+														},
+														"error": {
+															"value": {
+																"value": "@activity('cp_fhir').error.message",
+																"type": "Expression"
+															},
+															"type": "String"
+														},
+														"rows_copied": {
+															"value": null,
+															"type": "Int64"
+														},
+														"rows_read": {
+															"value": null,
+															"type": "Int64"
+														},
+														"run_id": {
+															"value": {
+																"value": "@pipeline().RunId",
+																"type": "Expression"
+															},
+															"type": "String"
+														},
+														"status": {
+															"value": "Failed",
+															"type": "String"
+														}
+													}
+												},
+												"linkedServiceName": {
+													"referenceName": "ls_sql_control",
+													"type": "LinkedServiceReference"
+												}
+											},
+											{
+												"name": "fail_fhir",
+												"type": "Fail",
+												"dependsOn": [
+													{
+														"activity": "log_fhir_fail",
+														"dependencyConditions": [
+															"Succeeded"
+														]
+													}
+												],
+												"userProperties": [],
+												"typeProperties": {
+													"message": {
+														"value": "@concat('Bronze copy failed: ', item().dataset_name)",
+														"type": "Expression"
+													},
+													"errorCode": "BronzeCopyFailed"
+												}
+											}
+										]
+									}
+								}
+							]
+						}
+					}
+				],
+				"policy": {
+					"elapsedTimeMetric": {}
+				},
+				"parameters": {
+					"run_date": {
+						"type": "string",
+						"defaultValue": "2026-12-06"
+					},
+					"environment": {
+						"type": "string",
+						"defaultValue": "dev"
+					}
+				},
+				"annotations": [],
+				"lastPublishTime": "2026-12-07T00:28:17Z"
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/datasets/ds_sql_control')]",
+				"[concat(variables('factoryId'), '/linkedServices/ls_sql_control')]",
+				"[concat(variables('factoryId'), '/datasets/ds_csv_landing')]",
+				"[concat(variables('factoryId'), '/datasets/ds_parquet_bronze')]",
+				"[concat(variables('factoryId'), '/datasets/ds_binary_landing')]"
+			]
+		}
+	]
+}
