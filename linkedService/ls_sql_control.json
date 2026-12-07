@@ -1,0 +1,15 @@
+{
+	"name": "ls_sql_control",
+	"type": "Microsoft.DataFactory/factories/linkedservices",
+	"properties": {
+		"annotations": [],
+		"type": "AzureSqlDatabase",
+		"typeProperties": {
+			"server": "pratham-sql-hdp-dev.database.windows.net",
+			"database": "pratham-sqldb-hdp-dev",
+			"encrypt": "mandatory",
+			"trustServerCertificate": false,
+			"authenticationType": "SystemAssignedManagedIdentity"
+		}
+	}
+}

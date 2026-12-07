@@ -1,0 +1,17 @@
+{
+	"name": "ds_sql_control",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "ls_sql_control",
+			"type": "LinkedServiceReference"
+		},
+		"annotations": [],
+		"type": "AzureSqlTable",
+		"schema": [],
+		"typeProperties": {
+			"schema": "etl",
+			"table": "pipeline_config"
+		}
+	},
+	"type": "Microsoft.DataFactory/factories/datasets"
+}
