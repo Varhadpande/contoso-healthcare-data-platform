@@ -182,7 +182,10 @@
 												"type": "DatasetReference",
 												"parameters": {
 													"container": "@item().target_container",
-													"folder": "@concat(item().target_folder,'/run_date=',pipeline().parameters.run_date)",
+													"folder": {
+														"value": "pipeline().parameters.run_date",
+														"type": "Expression"
+													},
 													"file": "@item().target_file"
 												}
 											}
@@ -395,7 +398,7 @@
 														"type": "Expression"
 													},
 													"folder": {
-														"value": "@concat(item().target_folder,'/run_date=',pipeline().parameters.run_date)",
+														"value": "pipeline().parameters.run_date",
 														"type": "Expression"
 													}
 												}
