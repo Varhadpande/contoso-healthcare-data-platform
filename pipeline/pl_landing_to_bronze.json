@@ -398,7 +398,7 @@
 														"type": "Expression"
 													},
 													"folder": {
-														"value": "@pipeline().parameters.run_date",
+														"value": "@concat(item().target_container,'/',pipeline().parameters.run_date)",
 														"type": "Expression"
 													}
 												}
