@@ -1,5 +1,8 @@
 # Databricks notebook source
-
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %md
 # MAGIC # 01 Run silver for one table
 # MAGIC **Purpose:** load one bronze table into `hdp_dev.silver` with the DQ framework. This is the notebook the group notebooks (02 to 04) call.

@@ -1,5 +1,4 @@
 -- Databricks notebook source
-
 -- MAGIC %md
 -- MAGIC # 05 DQ monitoring
 -- MAGIC **Purpose:** read-only checks on the framework output. Run after any load. The queries also work as sources for a Databricks SQL or Power BI dashboard.
@@ -58,3 +57,31 @@ FROM hdp_dev.ops.dq_run_log WHERE status = 'BATCH_DONE' GROUP BY table_name ORDE
 
 SELECT table_name, failed_rules, record_key, source_file, row_json
 FROM hdp_dev.ops.dq_quarantine WHERE record_type = 'ROW' ORDER BY quarantine_ts DESC LIMIT 50
+
+-- COMMAND ----------
+
+-- MAGIC %md
+-- MAGIC ### 6. Unmapped procedure codes
+
+-- COMMAND ----------
+
+SELECT get_json_object(row_json,'$.procedure_code') AS corrupted_code,
+       get_json_object(row_json,'$.procedure_description') AS description, count(*) AS rows
+FROM hdp_dev.ops.dq_quarantine
+WHERE table_name='procedures' AND record_type='ROW'
+  AND array_contains(failed_rules,'code_corrupted_unmapped')
+GROUP BY 1, 2 ORDER BY rows DESC
+
+-- COMMAND ----------
+
+-- MAGIC %md
+-- MAGIC ### 7. Sample of medications with stop before start:
+-- MAGIC
+-- MAGIC
+
+-- COMMAND ----------
+
+SELECT get_json_object(row_json,'$.start') AS start, get_json_object(row_json,'$.stop') AS stop,
+       get_json_object(row_json,'$.medication_description') AS med
+FROM hdp_dev.ops.dq_quarantine
+WHERE table_name='medications' AND array_contains(failed_rules,'stop_after_start') LIMIT 20
