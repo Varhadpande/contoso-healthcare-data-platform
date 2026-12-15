@@ -1,0 +1,17 @@
+{
+	"name": "sql_script",
+	"properties": {
+		"content": {
+			"query": "CREATE SCHEMA gold;\nGO\n\n-- Dimensions\nCREATE VIEW gold.dim_date AS SELECT * FROM OPENROWSET(BULK 'dim_date', DATA_SOURCE = 'gold_lake', FORMAT = 'DELTA') AS r;\nGO\nCREATE VIEW gold.dim_organization AS SELECT * FROM OPENROWSET(BULK 'dim_organization', DATA_SOURCE = 'gold_lake', FORMAT = 'DELTA') AS r;\nGO\nCREATE VIEW gold.dim_patient AS SELECT * FROM OPENROWSET(BULK 'dim_patient', DATA_SOURCE = 'gold_lake', FORMAT = 'DELTA') AS r;\nGO\nCREATE VIEW gold.dim_payer AS SELECT * FROM OPENROWSET(BULK 'dim_payer', DATA_SOURCE = 'gold_lake', FORMAT = 'DELTA') AS r;\nGO\nCREATE VIEW gold.dim_provider AS SELECT * FROM OPENROWSET(BULK 'dim_provider', DATA_SOURCE = 'gold_lake', FORMAT = 'DELTA') AS r;\nGO\n\n-- Facts\nCREATE VIEW gold.fact_claim AS SELECT * FROM OPENROWSET(BULK 'fact_claim', DATA_SOURCE = 'gold_lake', FORMAT = 'DELTA') AS r;\nGO\nCREATE VIEW gold.fact_condition AS SELECT * FROM OPENROWSET(BULK 'fact_condition', DATA_SOURCE = 'gold_lake', FORMAT = 'DELTA') AS r;\nGO\nCREATE VIEW gold.fact_encounter AS SELECT * FROM OPENROWSET(BULK 'fact_encounter', DATA_SOURCE = 'gold_lake', FORMAT = 'DELTA') AS r;\nGO\nCREATE VIEW gold.fact_medication AS SELECT * FROM OPENROWSET(BULK 'fact_medication', DATA_SOURCE = 'gold_lake', FORMAT = 'DELTA') AS r;\nGO\nCREATE VIEW gold.fact_observation AS SELECT * FROM OPENROWSET(BULK 'fact_observation', DATA_SOURCE = 'gold_lake', FORMAT = 'DELTA') AS r;\nGO\nCREATE VIEW gold.fact_procedure AS SELECT * FROM OPENROWSET(BULK 'fact_procedure', DATA_SOURCE = 'gold_lake', FORMAT = 'DELTA') AS r;\nGO\n\n-- Marts\nCREATE VIEW gold.mart_monthly_encounters AS SELECT * FROM OPENROWSET(BULK 'mart_monthly_encounters', DATA_SOURCE = 'gold_lake', FORMAT = 'DELTA') AS r;\nGO\nCREATE VIEW gold.mart_patient_360 AS SELECT * FROM OPENROWSET(BULK 'mart_patient_360', DATA_SOURCE = 'gold_lake', FORMAT = 'DELTA') AS r;\nGO\nCREATE VIEW gold.mart_payer_performance AS SELECT * FROM OPENROWSET(BULK 'mart_payer_performance', DATA_SOURCE = 'gold_lake', FORMAT = 'DELTA') AS r;\nGO\nCREATE VIEW gold.mart_provider_productivity AS SELECT * FROM OPENROWSET(BULK 'mart_provider_productivity', DATA_SOURCE = 'gold_lake', FORMAT = 'DELTA') AS r;\nGO\nCREATE VIEW gold.mart_top_conditions AS SELECT * FROM OPENROWSET(BULK 'mart_top_conditions', DATA_SOURCE = 'gold_lake', FORMAT = 'DELTA') AS r;\nGO\n\n\nCREATE USER [pravindra@ccsglobaltech.com] FROM EXTERNAL PROVIDER;\nGRANT SELECT ON SCHEMA::gold TO [pravindra@ccsglobaltech.com];\nGRANT REFERENCES ON DATABASE SCOPED CREDENTIAL::synapse_msi TO [pravindra@ccsglobaltech.com];\n\nSELECT 'fact_encounter' AS t, COUNT(*) AS n FROM gold.fact_encounter   -- 65,946\nUNION ALL SELECT 'fact_claim',       COUNT(*) FROM gold.fact_claim       -- 117,775\nUNION ALL SELECT 'fact_procedure',   COUNT(*) FROM gold.fact_procedure   -- 179,100\nUNION ALL SELECT 'fact_observation', COUNT(*) FROM gold.fact_observation -- 816,125\nUNION ALL SELECT 'dim_patient_current', COUNT(*) FROM gold.dim_patient WHERE is_current = 1;  -- 1,125\n",
+			"metadata": {
+				"language": "sql"
+			},
+			"currentConnection": {
+				"databaseName": "hdp_gold",
+				"poolName": "Built-in"
+			},
+			"resultLimit": 5000
+		},
+		"type": "SqlQuery"
+	}
+}
