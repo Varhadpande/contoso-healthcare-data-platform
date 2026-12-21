@@ -1,0 +1,472 @@
+{
+	"name": "pl_master_hdp",
+	"properties": {
+		"activities": [
+			{
+				"name": "set_run_date",
+				"type": "SetVariable",
+				"dependsOn": [],
+				"policy": {
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"variableName": "rd",
+					"value": {
+						"value": "@if(empty(pipeline().parameters.run_date),formatDateTime(utcnow(),'yyyy-MM-dd'),pipeline().parameters.run_date)",
+						"type": "Expression"
+					}
+				}
+			},
+			{
+				"name": "ex_landing_to_bronze",
+				"type": "ExecutePipeline",
+				"dependsOn": [
+					{
+						"activity": "set_run_date",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"pipeline": {
+						"referenceName": "pl_landing_to_bronze",
+						"type": "PipelineReference"
+					},
+					"waitOnCompletion": true,
+					"parameters": {
+						"run_date": {
+							"value": "@variables('rd')",
+							"type": "Expression"
+						},
+						"environment": {
+							"value": "@pipeline().parameters.environment",
+							"type": "Expression"
+						}
+					}
+				}
+			},
+			{
+				"name": "ex_silver_reference",
+				"type": "ExecutePipeline",
+				"dependsOn": [
+					{
+						"activity": "ex_landing_to_bronze",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"waitOnCompletion": true,
+					"parameters": {
+						"step_name": "silver_reference",
+						"notebook_path": {
+							"value": "@concat(pipeline().parameters.nb_base,'silver_notebooks/02_load_reference')",
+							"type": "Expression"
+						},
+						"full_refresh": "false",
+						"environment": {
+							"value": "@pipeline().parameters.environment",
+							"type": "Expression"
+						},
+						"run_date": {
+							"value": "@variables('rd')",
+							"type": "Expression"
+						}
+					}
+				}
+			},
+			{
+				"name": "ex_silver_ehr",
+				"type": "ExecutePipeline",
+				"dependsOn": [
+					{
+						"activity": "ex_silver_reference",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"waitOnCompletion": true,
+					"parameters": {
+						"step_name": "silver_ehr",
+						"notebook_path": {
+							"value": "@concat(pipeline().parameters.nb_base,'silver_notebooks/03_load_ehr')",
+							"type": "Expression"
+						},
+						"full_refresh": "false",
+						"environment": {
+							"value": "@pipeline().parameters.environment",
+							"type": "Expression"
+						},
+						"run_date": {
+							"value": "@variables('rd')",
+							"type": "Expression"
+						}
+					}
+				}
+			},
+			{
+				"name": "ex_silver_claims",
+				"type": "ExecutePipeline",
+				"dependsOn": [
+					{
+						"activity": "ex_silver_ehr",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"waitOnCompletion": true,
+					"parameters": {
+						"step_name": "silver_claims",
+						"notebook_path": {
+							"value": "@concat(pipeline().parameters.nb_base,'silver_notebooks/04_load_claims')",
+							"type": "Expression"
+						},
+						"full_refresh": "false",
+						"environment": {
+							"value": "@pipeline().parameters.environment",
+							"type": "Expression"
+						},
+						"run_date": {
+							"value": "@variables('rd')",
+							"type": "Expression"
+						}
+					}
+				}
+			},
+			{
+				"name": "ex_silver_fhir",
+				"type": "ExecutePipeline",
+				"dependsOn": [
+					{
+						"activity": "ex_silver_ehr",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"waitOnCompletion": true,
+					"parameters": {
+						"step_name": "silver_fhir",
+						"notebook_path": {
+							"value": "@concat(pipeline().parameters.nb_base,'silver_notebooks/06_run_silver_fhir')",
+							"type": "Expression"
+						},
+						"full_refresh": "false",
+						"environment": {
+							"value": "@pipeline().parameters.environment",
+							"type": "Expression"
+						},
+						"run_date": {
+							"value": "@variables('rd')",
+							"type": "Expression"
+						}
+					}
+				}
+			},
+			{
+				"name": "ex_gold_dimensions",
+				"type": "ExecutePipeline",
+				"dependsOn": [
+					{
+						"activity": "ex_silver_claims",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					},
+					{
+						"activity": "ex_silver_fhir",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"waitOnCompletion": true,
+					"parameters": {
+						"step_name": "gold_dimensions",
+						"notebook_path": {
+							"value": "@concat(pipeline().parameters.nb_base,'gold_notebooks/10_gold_dimensions')",
+							"type": "Expression"
+						},
+						"full_refresh": {
+							"value": "@pipeline().parameters.full_refresh",
+							"type": "Expression"
+						},
+						"environment": {
+							"value": "@pipeline().parameters.environment",
+							"type": "Expression"
+						},
+						"run_date": {
+							"value": "@variables('rd')",
+							"type": "Expression"
+						}
+					}
+				}
+			},
+			{
+				"name": "ex_gold_facts",
+				"type": "ExecutePipeline",
+				"dependsOn": [
+					{
+						"activity": "ex_gold_dimensions",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"waitOnCompletion": true,
+					"parameters": {
+						"step_name": "gold_facts",
+						"notebook_path": {
+							"value": "@concat(pipeline().parameters.nb_base,'gold_notebooks/11_gold_facts')",
+							"type": "Expression"
+						},
+						"full_refresh": {
+							"value": "@pipeline().parameters.full_refresh",
+							"type": "Expression"
+						},
+						"environment": {
+							"value": "@pipeline().parameters.environment",
+							"type": "Expression"
+						},
+						"run_date": {
+							"value": "@variables('rd')",
+							"type": "Expression"
+						}
+					}
+				}
+			},
+			{
+				"name": "ex_gold_marts",
+				"type": "ExecutePipeline",
+				"dependsOn": [
+					{
+						"activity": "ex_gold_facts",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"waitOnCompletion": true,
+					"parameters": {
+						"step_name": "gold_marts",
+						"notebook_path": {
+							"value": "@concat(pipeline().parameters.nb_base,'gold_notebooks/12_gold_marts')",
+							"type": "Expression"
+						},
+						"full_refresh": "false",
+						"environment": {
+							"value": "@pipeline().parameters.environment",
+							"type": "Expression"
+						},
+						"run_date": {
+							"value": "@variables('rd')",
+							"type": "Expression"
+						}
+					}
+				}
+			},
+			{
+				"name": "ex_dq_monitoring",
+				"type": "ExecutePipeline",
+				"dependsOn": [
+					{
+						"activity": "ex_gold_marts",
+						"dependencyConditions": [
+							"Completed"
+						]
+					}
+				],
+				"policy": {
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"waitOnCompletion": true,
+					"parameters": {
+						"step_name": "dq_monitoring",
+						"notebook_path": {
+							"value": "@concat(pipeline().parameters.nb_base,'silver_notebooks/05_dq_monitoring')",
+							"type": "Expression"
+						},
+						"full_refresh": "false",
+						"environment": {
+							"value": "@pipeline().parameters.environment",
+							"type": "Expression"
+						},
+						"run_date": {
+							"value": "@variables('rd')",
+							"type": "Expression"
+						}
+					}
+				}
+			},
+			{
+				"name": "lkp_synapse_check",
+				"type": "Lookup",
+				"dependsOn": [
+					{
+						"activity": "ex_gold_marts",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"source": {
+						"type": "SqlDWSource",
+						"sqlReaderQuery": "SELECT COUNT(*) AS encounters FROM gold.fact_encounter",
+						"queryTimeout": "02:00:00",
+						"partitionOption": "None"
+					},
+					"firstRowOnly": true
+				}
+			},
+			{
+				"name": "if_synapse_ok",
+				"type": "IfCondition",
+				"dependsOn": [
+					{
+						"activity": "lkp_synapse_check",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"expression": {
+						"value": "@greater(activity('lkp_synapse_check').output.firstRow.encounters,0)",
+						"type": "Expression"
+					},
+					"ifFalseActivities": [
+						{
+							"name": "fail_synapse_empty",
+							"type": "Fail",
+							"dependsOn": [],
+							"userProperties": [],
+							"typeProperties": {
+								"message": "Synapse check returned 0 rows for gold.fact_encounter",
+								"errorCode": "SynapseCheckFailed"
+							}
+						}
+					],
+					"ifTrueActivities": [
+						{
+							"name": "wb_pbi_refresh",
+							"type": "WebActivity",
+							"dependsOn": [],
+							"policy": {
+								"timeout": "0.12:00:00",
+								"retry": 0,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"typeProperties": {
+								"method": "POST",
+								"headers": {
+									"Content-Type": "application/json"
+								},
+								"url": {
+									"value": "@concat('https://api.powerbi.com/v1.0/myorg/groups/',pipeline().parameters.pbi_workspace_id,'/datasets/',pipeline().parameters.pbi_dataset_id,'/refreshes')",
+									"type": "Expression"
+								},
+								"body": "{\"notifyOption\":\"NoNotification\"}",
+								"authentication": {
+									"type": "MSI",
+									"resource": "https://analysis.windows.net/powerbi/api"
+								}
+							}
+						}
+					]
+				}
+			}
+		],
+		"concurrency": 1,
+		"parameters": {
+			"run_date": {
+				"type": "string"
+			},
+			"environment": {
+				"type": "string",
+				"defaultValue": "dev"
+			},
+			"full_refresh": {
+				"type": "string",
+				"defaultValue": "false"
+			},
+			"nb_base": {
+				"type": "string",
+				"defaultValue": "/Users/pravindra@ccsglobaltech.com/contoso-healthcare-data-platform/databricks-notebooks/"
+			},
+			"pbi_workspace_id": {
+				"type": "string",
+				"defaultValue": "<POWER_BI_WORKSPACE_ID>"
+			},
+			"pbi_dataset_id": {
+				"type": "string",
+				"defaultValue": "<POWER_BI_DATASET_ID>"
+			}
+		},
+		"variables": {
+			"rd": {
+				"type": "String"
+			}
+		},
+		"annotations": []
+	},
+	"type": "Microsoft.DataFactory/factories/pipelines"
+}

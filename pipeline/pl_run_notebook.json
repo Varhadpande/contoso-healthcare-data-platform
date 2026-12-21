@@ -1,0 +1,258 @@
+{
+	"name": "pl_run_notebook",
+	"properties": {
+		"activities": [
+			{
+				"name": "sp_log_start",
+				"type": "SqlServerStoredProcedure",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"storedProcedureName": "[etl].[usp_log_start]",
+					"storedProcedureParameters": {
+						"dataset": {
+							"value": {
+								"value": "@pipeline().parameters.step_name",
+								"type": "Expression"
+							},
+							"type": "String"
+						},
+						"env": {
+							"value": {
+								"value": "@pipeline().parameters.environment",
+								"type": "Expression"
+							},
+							"type": "String"
+						},
+						"pipeline": {
+							"value": {
+								"value": "@pipeline().Pipeline",
+								"type": "Expression"
+							},
+							"type": "String"
+						},
+						"run_date": {
+							"value": {
+								"value": "@pipeline().parameters.run_date",
+								"type": "Expression"
+							},
+							"type": "String"
+						},
+						"run_id": {
+							"value": {
+								"value": "@pipeline().RunId",
+								"type": "Expression"
+							},
+							"type": "String"
+						}
+					}
+				},
+				"linkedServiceName": {
+					"referenceName": "ls_sql_control",
+					"type": "LinkedServiceReference"
+				}
+			},
+			{
+				"name": "nb_run",
+				"type": "DatabricksNotebook",
+				"dependsOn": [
+					{
+						"activity": "sp_log_start",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"timeout": "0.04:00:00",
+					"retry": 1,
+					"retryIntervalInSeconds": 120,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"notebookPath": {
+						"value": "@pipeline().parameters.notebook_path",
+						"type": "Expression"
+					},
+					"baseParameters": {
+						"full_refresh": {
+							"value": "@pipeline().parameters.full_refresh",
+							"type": "Expression"
+						}
+					}
+				}
+			},
+			{
+				"name": "log_nb_ok",
+				"type": "SqlServerStoredProcedure",
+				"dependsOn": [
+					{
+						"activity": "nb_run",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"storedProcedureName": "[etl].[usp_log_end]",
+					"storedProcedureParameters": {
+						"dataset": {
+							"value": {
+								"value": "@pipeline().parameters.step_name",
+								"type": "Expression"
+							},
+							"type": "String"
+						},
+						"error": {
+							"value": null,
+							"type": "String"
+						},
+						"rows_copied": {
+							"value": null,
+							"type": "Int64"
+						},
+						"rows_read": {
+							"value": null,
+							"type": "Int64"
+						},
+						"run_id": {
+							"value": {
+								"value": "@pipeline().RunId",
+								"type": "Expression"
+							},
+							"type": "String"
+						},
+						"status": {
+							"value": "Succeeded",
+							"type": "String"
+						}
+					}
+				},
+				"linkedServiceName": {
+					"referenceName": "ls_sql_control",
+					"type": "LinkedServiceReference"
+				}
+			},
+			{
+				"name": "log_nb_fail",
+				"type": "SqlServerStoredProcedure",
+				"dependsOn": [
+					{
+						"activity": "nb_run",
+						"dependencyConditions": [
+							"Failed"
+						]
+					}
+				],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"storedProcedureName": "[etl].[usp_log_end]",
+					"storedProcedureParameters": {
+						"dataset": {
+							"value": {
+								"value": "@pipeline().parameters.step_name",
+								"type": "Expression"
+							},
+							"type": "String"
+						},
+						"error": {
+							"value": {
+								"value": "@activity('nb_run').error.message",
+								"type": "Expression"
+							},
+							"type": "String"
+						},
+						"rows_copied": {
+							"value": null,
+							"type": "Int64"
+						},
+						"rows_read": {
+							"value": null,
+							"type": "Int64"
+						},
+						"run_id": {
+							"value": {
+								"value": "@pipeline().RunId",
+								"type": "Expression"
+							},
+							"type": "String"
+						},
+						"status": {
+							"value": "Failed",
+							"type": "String"
+						}
+					}
+				},
+				"linkedServiceName": {
+					"referenceName": "ls_sql_control",
+					"type": "LinkedServiceReference"
+				}
+			},
+			{
+				"name": "fail_nb",
+				"type": "Fail",
+				"dependsOn": [
+					{
+						"activity": "log_nb_fail",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"message": {
+						"value": "@concat(pipeline().parameters.step_name,' failed: ',activity('nb_run').error.message)",
+						"type": "Expression"
+					},
+					"errorCode": "NotebookFailed"
+				}
+			}
+		],
+		"parameters": {
+			"step_name": {
+				"type": "string"
+			},
+			"notebook_path": {
+				"type": "string"
+			},
+			"full_refresh": {
+				"type": "string",
+				"defaultValue": "false"
+			},
+			"environment": {
+				"type": "string",
+				"defaultValue": "dev"
+			},
+			"run_date": {
+				"type": "string"
+			}
+		},
+		"annotations": []
+	},
+	"type": "Microsoft.DataFactory/factories/pipelines"
+}
